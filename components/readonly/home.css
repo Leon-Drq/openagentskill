@@ -1,13 +1,16 @@
-/* Interaction adapters only; the page itself uses its original components and CSS. */
+/* Static interactions use SiteHeader's original CSS module and Tailwind theme. */
 .readonly-home { --font-inter:Inter; --font-geist-mono:"Geist Mono"; }
-.readonly-home-language { display:inline-flex; align-items:center; gap:6px; font-size:12px; }
-.readonly-home-language select { min-height:44px; max-width:80px; background:transparent; cursor:pointer; }
-.readonly-home-mobile summary { list-style:none; }
-.readonly-home-mobile summary::-webkit-details-marker { display:none; }
-.readonly-home-mobile:not([open]) > div { display:none; }
-/* A backdrop filter otherwise confines fixed descendants to the 64px header. */
-.readonly-home header:has([data-home-mobile][open]) { backdrop-filter:none; }
-body.readonly-home:has([data-home-mobile][open]) { overflow:hidden; }
+.static-language { position:relative; display:inline-flex; min-height:44px; min-width:44px; align-items:center; justify-content:center; gap:6px; border-radius:8px; padding-inline:4px; font-size:12px; }
+.static-language:hover { background:var(--muted); }
+.static-language select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.static-language:focus-within, .readonly-home :focus-visible { outline:2px solid var(--brand); outline-offset:3px; }
 .readonly-home [data-home-menu-open] { visibility:visible; pointer-events:auto; }
-.readonly-home :focus-visible { outline:2px solid #006b4f; outline-offset:4px; }
-@media (min-width:1280px) { .readonly-home-mobile { display:none; } }
+.readonly-home [aria-expanded=true] > .lucide-chevron-down { transform:rotate(180deg); }
+.readonly-home :is(header,footer) :is([aria-disabled=true],button:disabled) { opacity:.62; cursor:not-allowed; }
+#mobile-navigation-panel { width:100%; height:100dvh; max-width:none; max-height:none; margin:0; padding:0; border:0; }
+html:has(#mobile-navigation-panel[open], [data-mobile-filter-sheet][open]) { overflow:hidden; }
+@media (max-width:1279px) {
+  .static-language span { display:none; }
+  .static-language svg { width:18px; height:18px; }
+  #mobile-navigation-panel .static-language span { display:inline; }
+}

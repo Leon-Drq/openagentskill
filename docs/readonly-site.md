@@ -15,8 +15,11 @@ Missing archive pages return temporary 503 responses, rather than fabricated
 content or permanent 404s. New checkout, login, submissions and write APIs stay
 closed. A fixed snapshot does not claim real-time stars, rankings or outcomes.
 
-The normal application and the reader share the header frame, brand mark and
-design palette. The reader also uses the existing taxonomy, preview licensing,
+Every static page renders the original SiteHeader and SiteFooter with the
+application's Tailwind theme. Mobile sections reuse the rendered desktop
+menu content when expanded. The directory uses one card template for
+prerendered results and browser search. Output filters use the recorded
+output_types field. The header and directory need no live services. The reader also uses the existing taxonomy, preview licensing,
 example attribution, pricing records, editorial guides and PPT source content.
 The homepage is built directly from the original HomePage composition and its
 Tailwind stylesheet, including the hero, gallery, discovery, ranking, creator

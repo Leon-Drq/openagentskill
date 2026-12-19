@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
-import {createRequire} from 'node:module'
+import {buildReadonlyHome} from '../lib/readonly/home-build.mjs'
 import vm from 'node:vm'
 import {publicRow,PUBLIC_FIELDS,skillExportQuery,safeUrl} from '../lib/readonly/catalog.mjs'
 import {loadSnapshot} from '../lib/readonly/snapshot.mjs'
@@ -48,10 +48,8 @@ assert.equal(new URL(redirect.headers.get('Location')).origin,'https://www.opena
 const build=await fs.readFile('scripts/build-cloudflare.mjs','utf8'),deploy=await fs.readFile('scripts/deploy-readonly.mjs','utf8')
 assert.match(build,/build-readonly\.mjs/);assert.doesNotMatch(deploy,/opennext.*deploy/)
 assert.match(deploy,/report\.sample,false/,'Never publish a sample build')
-const require=createRequire(import.meta.url),esbuild=createRequire(require.resolve('wrangler'))('esbuild')
-await fs.mkdir('.readonly-build',{recursive:true})
-await esbuild.build({entryPoints:['scripts/readonly/render.tsx'],outfile:'.readonly-build/test-render.cjs',bundle:true,platform:'node',format:'cjs',target:'node22',loader:{'.css':'local-css'},logLevel:'silent',plugins:[{name:'server-only',setup(api){api.onResolve({filter:/^server-only$/},()=>({path:'empty',namespace:'empty'}));api.onLoad({filter:/.*/,namespace:'empty'},()=>({contents:''}))}}]})
-const render=require('../.readonly-build/test-render.cjs')
+await fs.mkdir('.readonly-build/render-check',{recursive:true})
+const {render}=await buildReadonlyHome('.readonly-build/render-check')
 render.setPublicSkills(catalog.skills)
 const hostile={...example,name:'<script>alert(1)</script>',description:'<img src=x onerror=alert(1)>',long_description:'<script>alert(1)</script>\n\n[unsafe](javascript:alert(1))',install_command:'echo "<script>not executed</script>"'}
 const body=render.detailBody('zh',hostile,render.browseRow(hostile))
@@ -62,6 +60,18 @@ assert.match(page,new RegExp(`rel="canonical" href="https://www.openagentskill.c
 assert.ok(!page.includes('</script><script>alert'))
 assert.ok(!page.includes('noindex'))
 assert.ok(!page.includes('next/image'))
+for(const id of ['skills','creators','resources']){
+  assert.ok(page.includes('id="desktop-nav-'+id+'"'))
+  assert.ok(page.includes('id="mobile-nav-'+id+'"'))
+}
+assert.match(page,/data-discovery-categories/)
+assert.match(page,/aria-current="page"[^>]*href="\/zh\/skills"|href="\/zh\/skills"[^>]*aria-current="page"/)
+assert.equal((page.match(/<footer\b/g)||[]).length,1)
+assert.doesNotMatch(page,/class="ro-nav"/)
+const directory=render.directoryBody('zh',[render.browseRow(example)],1,'/reader/catalog.json',catalog.capturedAt)
+for(const marker of ['data-directory-hero','data-directory-filter-panel','data-mobile-filter-sheet','data-directory-skill','id="skill-search"','data-skill-list'])assert.ok(directory.includes(marker),marker)
+const outputRows=[{...fixture[0],outputs:['web']},{...fixture[1],outputs:['code']}]
+assert.deepEqual(filterCatalog(outputRows,readState(new URL('https://www.openagentskill.com/skills?output=web'))),[outputRows[0]])
 assert.equal(render.categoryMetadata('presentation-generation','zh').localized,false)
 const original=render.postBody('zh',[{slug:'original-text',title:'Original text',summary:'Source text',content:'An original paragraph.',published_at:catalog.capturedAt}],'original-text')
 assert.match(original,/未自动翻译/)

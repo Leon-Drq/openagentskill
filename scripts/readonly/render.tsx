@@ -6,7 +6,10 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {BrandMark} from '@/components/brand-mark'
-import {SiteHeaderFrame} from '@/components/site-header-frame'
+import {SiteHeader} from '@/components/site-header'
+import {SiteFooter} from '@/components/site-footer'
+import {I18nProvider} from '@/lib/i18n/context'
+import {StaticRoute} from './home-adapters'
 import {SKILL_CATEGORIES,normalizeSkillCategory,classifySkill,categoryLabel} from '@/lib/skills/taxonomy'
 import {getSkillCommerce} from '@/lib/skills/commerce'
 import {getSkillSourcePreview} from '@/lib/skill-previews'
@@ -25,7 +28,7 @@ import type {BrowseSkill,PublicSkill,PublicCatalog,PublicPost} from '@/lib/reado
 
 export const languages=['en','zh'] as const
 type Language=typeof languages[number]
-export const pageSize=16
+export {directoryBody,pageSize} from './directory'
 const origin='https://www.openagentskill.com'
 const tx=(locale:Language,en:string,zh:string)=>locale==='zh'?zh:en
 export const href=(locale:Language,path:string)=>`${locale==='zh'?'/zh':''}${path==='/'?'':path}`||'/'
@@ -47,7 +50,7 @@ function previewImage(row:PublicSkill) {
 export function browseRow(row:PublicSkill):BrowseSkill {
   const category=normalizeSkillCategory(row.primary_category||row.category)||classifySkill(row).primary_category,preview=previewImage(row)
   return {slug:row.slug,name:row.name,description:short(row.tagline||row.description,300),author:row.author_name,
-    repository:row.github_repo,category,tags:[...row.tags,...row.taxonomy_tags].slice(0,12),
+    repository:row.github_repo,category,outputs:row.output_types,tags:[...row.tags,...row.taxonomy_tags].slice(0,12),
     stars:row.github_stars,quality:row.quality_score,downloads:row.site_downloads,created:row.created_at,
     updated:row.github_last_pushed_at||row.updated_at,price:getSkillCommerce(row.slug).type,
     listing:row.listing_status,...preview}
@@ -60,33 +63,25 @@ function Button({to,children,primary=false}:{to:string;children:React.ReactNode;
   return <a href={to} className={`ro-button${primary?' ro-button-primary':''}`}>{children}</a>
 }
 const shellCache=new Map<string,string>()
-function header(locale:Language,contentLanguage=String(locale),translatedArticle=false) {
-  const cacheKey=locale+':'+contentLanguage+':'+translatedArticle
-  if(shellCache.has(cacheKey))return shellCache.get(cacheKey)!
-  const names:Record<string,string>={en:'English',zh:'中文',ja:'日本語',ko:'한국어',es:'Español',de:'Deutsch',fr:'Français',id:'Indonesia'}
-  const items=[['/skills',tx(locale,'Skills','技能目录')],['/rankings',tx(locale,'Rankings','固定榜单')],
-    ['/showcase',tx(locale,'Examples','案例')],['/best',tx(locale,'Categories','分类')],['/guides',tx(locale,'Resources','资源')]]
-  const links=items.map(([path,label])=><a key={path} href={href(locale,path)}>{label}</a>)
-  const result=renderToStaticMarkup(<SiteHeaderFrame brand={<a className="ro-brand" href={href(locale,'/')}><BrandMark className="ro-brandmark"/><span>OpenAgentSkill</span></a>}
-    navigation={<nav className="ro-nav" aria-label={tx(locale,'Primary navigation','主导航')}>{links}</nav>}
-    actions={<><A to="https://github.com/Leon-Drq/openagentskill" className="ro-github">GitHub</A>
-      <label><span className="ro-sr-only" hidden>{tx(locale,'Language','语言')}</span><select className="ro-language" data-language aria-label={tx(locale,'Language','语言')} defaultValue={contentLanguage}>{(translatedArticle?BLOG_LOCALES:languages).map(language=><option value={language} key={language}>{names[language]}</option>)}</select></label>
-      <noscript><a href={locale==='zh'?'/':'/zh'}>{locale==='zh'?'English':'中文'}</a></noscript>
-      <details className="ro-mobile"><summary aria-label={tx(locale,'Open navigation','打开导航')}>☰</summary><nav>{links}</nav></details></>}/> )
-  shellCache.set(cacheKey,result);return result
-}
-function footer(locale:Language,capturedAt:string) {
-  return renderToStaticMarkup(<footer className="ro-footer"><div className="ro-wrap"><a className="ro-brand" href={href(locale,'/')}><BrandMark className="ro-brandmark"/>OpenAgentSkill</a>
-    <nav aria-label={tx(locale,'Footer navigation','页脚导航')}>{[['/skills','Skills','技能目录'],['/showcase','Examples','案例'],['/blog','Blog','文章'],['/guides','Guides','指南'],['/rankings','Rankings','榜单'],['/sitemap.xml','Sitemap','站点地图']].map(([path,en,zh])=><a key={path} href={path==='/sitemap.xml'?path:href(locale,path)}>{tx(locale,en,zh)}</a>)}<A to="https://github.com/Leon-Drq/openagentskill">GitHub</A></nav>
-    <p>{tx(locale,'Browse, search and copy installation commands. Accounts, checkout and submissions are temporarily unavailable.','支持浏览、搜索和复制安装命令；账户、支付及提交服务暂不可用。')}</p>
-    <p>{tx(locale,'Catalog captured','目录记录日期')}：{capturedAt.slice(0,10)} · {tx(locale,'Source information and examples are not a guarantee of safety or execution results.','来源信息和案例不代表安全保证或运行结果保证。')}</p></div></footer>)
+function chrome(locale:Language,path:string,language:string,translated:boolean,footer=false) {
+  // Only the active navigation section changes across the thousands of detail pages.
+  const section=footer?'/':'/'+path.replace(/^\/(ja|ko|es|de|fr|id)\//,'/').split('/')[1]
+  const key=[locale,section,language,translated,footer].join(':')
+  if(!shellCache.has(key))shellCache.set(key,renderToStaticMarkup(
+    <I18nProvider initialLocale={locale}>
+      <StaticRoute.Provider value={{path:section,language,translated}}>
+        {footer?<SiteFooter/>:<SiteHeader/>}
+      </StaticRoute.Provider>
+    </I18nProvider>
+  ))
+  return shellCache.get(key)!
 }
 export function documentPage({locale,path,title,description,body,capturedAt,assets,jsonld,noindex=false,alternates=true,contentLanguage=locale,languageAlternates}:{locale:Language;path:string;title:string;description:string;body:string;capturedAt:string;assets:{css:string;js:string;homeCss?:string;homeJs?:string};jsonld?:unknown;noindex?:boolean;alternates?:boolean;contentLanguage?:string;languageAlternates?:Record<string,string>}) {
   const canonical=origin+href(locale,path)
   const alternateLinks=languageAlternates?Object.entries(languageAlternates).map(([lang,url])=>`<link rel="alternate" hreflang="${text(lang)}" href="${text(url)}">`).join(''):alternates?languages.map(lang=>`<link rel="alternate" hreflang="${lang==='zh'?'zh-CN':'en'}" href="${text(origin+href(lang,path))}">`).join('')+`<link rel="alternate" hreflang="x-default" href="${text(origin+href('en',path))}">`:''
   const home=path==='/'&&Boolean(assets.homeCss)
-  const contents=home?body:`<a class="ro-skip" href="#content">${tx(locale,'Skip to content','跳至正文')}</a>${header(locale,contentLanguage,Boolean(languageAlternates))}<div class="ro-notice">${tx(locale,'Browsing is open · Catalog captured','浏览已开放 · 目录记录日期')} ${capturedAt.slice(0,10)} · ${tx(locale,'Automatic updates and account services are paused.','自动更新和账户服务暂时关闭。')}</div><main id="content">${body}</main>${footer(locale,capturedAt)}`
-  return `<!doctype html><html lang="${contentLanguage==='zh'?'zh-CN':contentLanguage}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${text(title)} | OpenAgentSkill</title><meta name="description" content="${text(short(description,170))}"><link rel="canonical" href="${text(canonical)}">${noindex?'<meta name="robots" content="noindex,follow">':''}${alternateLinks}<meta property="og:type" content="website"><meta property="og:title" content="${text(title)}"><meta property="og:description" content="${text(short(description,170))}"><meta property="og:url" content="${text(canonical)}"><meta name="twitter:card" content="summary"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="${home?assets.homeCss:assets.css}"><script defer src="${home?(assets.homeJs||assets.js):assets.js}"></script>${jsonld?`<script type="application/ld+json">${JSON.stringify(jsonld).replaceAll('<','\\u003c')}</script>`:''}</head><body class="${home?'readonly-home font-sans antialiased':'ro-site'}" data-locale="${locale}">${contents}</body></html>`
+  const contents=home?body:`<a class="ro-skip" href="#content">${tx(locale,'Skip to content','跳至正文')}</a>${chrome(locale,path,contentLanguage,Boolean(languageAlternates))}<div class="ro-notice">${tx(locale,'Browsing is open · Catalog captured','浏览已开放 · 目录记录日期')} ${capturedAt.slice(0,10)} · ${tx(locale,'Automatic updates and account services are paused.','自动更新和账户服务暂时关闭。')}</div><main id="content" class="${/^\/skills(?:\/page\/\d+)?$/.test(path)?'':'ro-site'}">${body}</main>${chrome(locale,path,locale,false,true)}`
+  return `<!doctype html><html lang="${contentLanguage==='zh'?'zh-CN':contentLanguage}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${text(title)} | OpenAgentSkill</title><meta name="description" content="${text(short(description,170))}"><link rel="canonical" href="${text(canonical)}">${noindex?'<meta name="robots" content="noindex,follow">':''}${alternateLinks}<meta property="og:type" content="website"><meta property="og:title" content="${text(title)}"><meta property="og:description" content="${text(short(description,170))}"><meta property="og:url" content="${text(canonical)}"><meta name="twitter:card" content="summary"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="${home?assets.homeCss:assets.css}"><script defer src="${home?(assets.homeJs||assets.js):assets.js}"></script>${jsonld?`<script type="application/ld+json">${JSON.stringify(jsonld).replaceAll('<','\\u003c')}</script>`:''}</head><body class="readonly-home font-sans antialiased" data-locale="${locale}">${contents}</body></html>`
 }
 export function Card({skill,locale}:{skill:BrowseSkill;locale:Language}) {
   return <article className="ro-card">
@@ -97,21 +92,6 @@ export function Card({skill,locale}:{skill:BrowseSkill;locale:Language}) {
     <div className="ro-card-footer"><span>☆ {compact(skill.stars)} GitHub</span><a className="ro-link" href={href(locale,`/skills/${skill.slug}`)}>{tx(locale,'View details','查看详情')} →</a></div></article>
 }
 function Cards({rows,locale}:{rows:BrowseSkill[];locale:Language}) {return <div className="ro-grid">{rows.map(row=><Card key={row.slug} skill={row} locale={locale}/>)}</div>}
-function Search({locale}:{locale:Language}) {return <form className="ro-search" id="ro-search" action={href(locale,'/skills')} role="search"><input id="ro-query" name="q" type="search" maxLength={160} placeholder={tx(locale,'Search skills or describe a task…','搜索技能或描述你的任务…')} aria-label={tx(locale,'Search skills','搜索技能')}/><button className="ro-button ro-button-primary" type="submit">{tx(locale,'Search','搜索')}</button></form>}
-function Pagination({locale,page,pages}:{locale:Language;page:number;pages:number}) {return <nav className="ro-pagination" id="ro-pagination" aria-label={tx(locale,'Pagination','分页')}>
-  {page>1&&<Button to={href(locale,page===2?'/skills':`/skills/page/${page-1}`)}>{tx(locale,'Previous','上一页')}</Button>}<span>{page.toLocaleString()} / {pages.toLocaleString()}</span>{page<pages&&<Button to={href(locale,`/skills/page/${page+1}`)}>{tx(locale,'Next','下一页')}</Button>}</nav>}
-export function directoryBody(locale:Language,rows:BrowseSkill[],page:number,searchManifest:string,capturedAt:string) {
-  const pages=Math.ceil(rows.length/pageSize),visible=rows.slice((page-1)*pageSize,page*pageSize)
-  return renderToStaticMarkup(<div className="ro-wrap"><Search locale={locale}/><div className="ro-directory" data-directory data-search-manifest={searchManifest} data-initial-page={page} data-total={rows.length}>
-    <aside className="ro-filter" aria-label={tx(locale,'Filters','筛选')}><fieldset><legend>{tx(locale,'Access','获取方式')}</legend>{[['all','All','全部'],['free','Free','免费'],['paid','Paid','付费'],['unknown','Unconfirmed','待确认']].map(([value,en,zh])=><label key={value}><input type="radio" name="access" value={value} defaultChecked={value==='all'}/>{tx(locale,en,zh)}</label>)}</fieldset>
-      <fieldset><legend>{tx(locale,'Examples','示例')}</legend><label><input id="ro-examples" type="checkbox"/>{tx(locale,'With examples','有示例图片')}</label></fieldset>
-      <fieldset><legend>{tx(locale,'Category','分类')}</legend><nav className="ro-category-links"><a href={href(locale,'/skills')} data-category="all">{tx(locale,'All categories','全部分类')}</a>{SKILL_CATEGORIES.map(([key])=><a key={key} href={href(locale,`/skills?category=${key}`)} data-category={key}>{categoryName(key,locale)}</a>)}</nav></fieldset>
-      <a className="ro-link" href={href(locale,'/skills')} id="ro-reset">{tx(locale,'Reset filters','重置筛选')}</a></aside>
-    <section><div className="ro-results-head"><div><h1>{tx(locale,'All skills','全部技能')}</h1><p className="ro-muted" id="ro-count">{rows.length.toLocaleString()} Skills</p></div><select id="ro-sort" className="ro-sort" aria-label={tx(locale,'Sort skills','技能排序')} defaultValue="quality">{[['quality','Quality','质量记录'],['stars','GitHub stars','GitHub 星标'],['new','Recently added','最近收录'],['fresh','Recently updated','最近更新'],['downloads','Site downloads','站内下载']].map(([value,en,zh])=><option key={value} value={value}>{tx(locale,en,zh)}</option>)}</select></div>
-      <p className="ro-status" id="ro-status" role="status" aria-live="polite">{tx(locale,'Search uses this published catalog; rankings and counts are snapshots.','搜索范围为本次公开目录；榜单和数量均为记录时的数据。')}</p><div id="ro-results"><Cards rows={visible} locale={locale}/></div><Pagination locale={locale} page={page} pages={pages}/>
-      <noscript><p>{tx(locale,'Search needs JavaScript. You can still browse every published detail using pagination, categories and the sitemap.','搜索需要 JavaScript；仍可通过分页、分类和站点地图浏览公开详情。')}</p></noscript><p className="ro-snapshot">{tx(locale,'Catalog captured','目录记录日期')}：{capturedAt.slice(0,10)}</p></section></div>
-    <template id="ro-card-template"><article className="ro-card"><a data-part="preview-link" hidden><img className="ro-card-image" data-part="preview" alt="" width="480" height="300" loading="lazy"/></a><div className="ro-card-body"><a className="ro-card-category" data-part="category"/><h3><a data-part="name"/></h3><p className="ro-card-author" data-part="author"/><p className="ro-card-description" data-part="description"/><div className="ro-tags"><span className="ro-tag" data-part="price"/><a className="ro-tag" data-part="examples" hidden/></div></div><div className="ro-card-footer"><span data-part="stars"/><a className="ro-link" data-part="details"/></div></article></template></div>)
-}
 function categoryLinks(locale:Language,rows:BrowseSkill[]) {
   const counts=new Map<string,number>();for(const row of rows)counts.set(row.category,(counts.get(row.category)||0)+1)
   return <div className="ro-categories">{SKILL_CATEGORIES.map(([key])=><a key={key} href={href(locale,`/best/${key}`)}>{categoryName(key,locale)}<small>{(counts.get(key)||0).toLocaleString()} Skills</small></a>)}</div>

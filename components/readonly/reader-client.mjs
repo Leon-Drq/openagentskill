@@ -1,9 +1,10 @@
+import {getGitHubOwner,getGitHubAvatarUrl} from '../../lib/github-owner.ts'
 import {filterCatalog,readState} from '../../lib/readonly/search.mjs'
 import {getSearchTerms} from '../../lib/search-query.ts'
 const locale=document.body.dataset.locale==='zh'?'zh':'en'
 const tr=(en,zh)=>locale==='zh'?zh:en
 const path=value=>(locale==='zh'?'/zh':'')+value
-const format=n=>n===null?'—':Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(n)
+const format=n=>n===null?'—':Intl.NumberFormat(locale,{notation:'compact',maximumFractionDigits:1}).format(n)
 document.querySelectorAll('[data-language]').forEach(select=>select.addEventListener('change',()=>{
   const next=new URL(location.href),route=next.pathname.replace(/^\/(en|zh|ja|ko|es|de|fr|id)(?=\/|$)/,'')||'/'
   const selected=['en','zh','ja','ko','es','de','fr','id'].includes(select.value)?select.value:'en'
@@ -18,14 +19,30 @@ document.querySelectorAll('[data-copy]').forEach(button=>button.addEventListener
 }))
 const directory=document.querySelector('[data-directory]')
 if(directory) {
-  const query=document.getElementById('ro-query'),sort=document.getElementById('ro-sort'),examples=document.getElementById('ro-examples')
+  // Keep the original monogram when the avatar host is unreachable.
+  const hideBrokenAvatar=event=>{
+    if(event.target instanceof HTMLImageElement&&event.target.dataset.part==='avatar')event.target.hidden=true
+  }
+  directory.addEventListener('error',hideBrokenAvatar,true)
+  for(const avatar of directory.querySelectorAll('img[data-part=avatar]')){
+    if(avatar.complete&&!avatar.naturalWidth)avatar.hidden=true
+  }
+  const query=document.getElementById('skill-search'),sort=document.getElementById('ro-sort'),examples=document.getElementById('ro-examples')
   const status=document.getElementById('ro-status'),results=document.getElementById('ro-results'),count=document.getElementById('ro-count'),pagination=document.getElementById('ro-pagination')
   const template=document.getElementById('ro-card-template'),form=document.getElementById('ro-search')
   let current=readState(new URL(location.href)),catalogPromise,manifest,requestId=0
-  const controls=()=>{
-    query.value=current.q;sort.value=current.sort;examples.checked=current.examples
-    directory.querySelectorAll('input[name=access]').forEach(input=>{input.checked=input.value===current.access})
-    directory.querySelectorAll('[data-category]').forEach(link=>{if(link.dataset.category===current.category)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')})
+  const output=document.getElementById('ro-output'),heading=document.getElementById('directory-results-heading')
+  const sheet=directory.querySelector('[data-mobile-filter-sheet]'),holder=directory.querySelector('[data-directory-filters]')
+  const panel=holder.firstElementChild
+  let draft
+  const controls=(state=current)=>{
+    if(!draft){query.value=current.q;sort.value=current.sort}
+    examples.checked=state.examples;output.value=state.output
+    directory.querySelectorAll('input[name=access]').forEach(input=>{input.checked=input.value===state.access})
+    directory.querySelectorAll('[data-category]').forEach(link=>{if(link.dataset.category===state.category){
+      link.setAttribute('aria-current','page')
+      const extra=link.closest('details');if(extra)extra.open=true
+    }else link.removeAttribute('aria-current')})
   }
   async function fetchJson(url) {
     if(!url.startsWith('/reader/'))throw new Error('Unexpected search asset')
@@ -57,15 +74,20 @@ if(directory) {
   function card(row) {
     const node=template.content.firstElementChild.cloneNode(true),detail=path('/skills/'+row.slug)
     const category=put(node,'category',manifest.categories[row.category]?.[locale]||row.category)
-    category.href=path('/best/'+row.category)
-    put(node,'name',row.name).href=detail;put(node,'author',row.author);put(node,'description',row.description)
-    put(node,'price',row.price==='unknown'?tr('Price unconfirmed','价格待确认'):row.price==='free'?tr('Free source','免费来源'):row.price)
-    put(node,'stars','☆ '+format(row.stars)+' GitHub');put(node,'details',tr('View details →','查看详情 →')).href=detail
+    category.href=path('/skills?category='+encodeURIComponent(row.category))
+    const owner=getGitHubOwner({github_repo:row.repository}),author=owner||row.author||''
+    put(node,'name',row.name).href=detail;put(node,'author',author);put(node,'description',row.description)
+    put(node,'initial',author.slice(0,1))
+    if(owner){const avatar=node.querySelector('[data-part=avatar]');avatar.src=getGitHubAvatarUrl(owner,80);avatar.hidden=false}
+    const tags=node.querySelector('[data-part=tags]')
+    for(const label of row.tags.slice(0,2)){const tag=document.createElement('span');tag.textContent=label;tags.append(tag)}
+    put(node,'price',row.price==='unknown'?tr('Price unconfirmed','价格待确认'):row.price==='free'?tr('Free','免费'):row.price==='paid'?tr('Paid','付费'):row.price)
+    put(node,'stars',format(row.stars));node.querySelector('[data-part=details]').href=detail
     if(row.image&&/^\/(?!\/)/.test(row.image)&&!row.image.includes('..')) {
       const link=node.querySelector('[data-part="preview-link"]'),image=node.querySelector('[data-part="preview"]')
       link.hidden=false;link.href=detail+'#examples';image.src=row.image;image.alt=row.name+' '+tr('source example','来源案例')
     }
-    if(row.exampleCount>0) {const link=put(node,'examples',row.exampleCount+' '+tr('examples','个示例'));link.hidden=false;link.href=detail+'#examples'}
+    if(row.exampleCount>0) {const link=put(node,'examples',row.exampleCount+' '+tr('examples →','个示例 →'));link.hidden=false;link.href=detail+'#examples'}
     return node
   }
   function pageLink(label,page) {
@@ -78,15 +100,17 @@ if(directory) {
   }
   async function apply(updateUrl=false,scroll=false) {
     const id=++requestId
-    controls();status.textContent=tr('Preparing search…','正在准备搜索…');results.setAttribute('aria-busy','true')
+    controls(draft||current);status.textContent=tr('Preparing search…','正在准备搜索…');results.setAttribute('aria-busy','true')
     try {
       const rows=await loadCatalog();if(id!==requestId)return
       const matched=filterCatalog(rows,current,getSearchTerms(current.q)),pages=Math.max(1,Math.ceil(matched.length/16))
       current.page=Math.min(current.page,pages)
-      const grid=document.createElement('div');grid.className='ro-grid'
+      const grid=results.firstElementChild.cloneNode(false)
       for(const row of matched.slice((current.page-1)*16,current.page*16))grid.append(card(row))
       if(!matched.length){const empty=document.createElement('div');empty.className='ro-empty';empty.textContent=tr('No matching skills. Try a shorter query or reset filters.','没有匹配的技能。请缩短关键词或重置筛选。');grid.append(empty)}
-      results.replaceChildren(grid);count.textContent=matched.length.toLocaleString()+' Skills'
+      results.replaceChildren(grid)
+      heading.textContent=current.q?tr('Results','结果')+' · “'+current.q+'”':manifest.categories[current.category]?.[locale]||(current.output!=='all'?output.selectedOptions[0]?.textContent:null)||tr('All skills','全部技能')
+      count.textContent=matched.length.toLocaleString()+' Skills'
       pagination.replaceChildren()
       if(current.page>1)pagination.append(pageLink(tr('Previous','上一页'),current.page-1))
       const marker=document.createElement('span');marker.textContent=`${current.page} / ${pages}`;pagination.append(marker)
@@ -103,14 +127,35 @@ if(directory) {
   }
   form.addEventListener('submit',event=>{event.preventDefault();current.q=query.value.slice(0,160);current.page=1;apply(true)})
   sort.addEventListener('change',()=>{current.sort=sort.value;current.page=1;apply(true)})
-  examples.addEventListener('change',()=>{current.examples=examples.checked;current.page=1;apply(true)})
-  directory.querySelectorAll('input[name=access]').forEach(input=>input.addEventListener('change',()=>{current.access=input.value;current.page=1;apply(true)}))
+  function filter(changes) {
+    if(draft){Object.assign(draft,changes);controls(draft);return}
+    Object.assign(current,changes,{page:1});apply(true)
+  }
+  directory.querySelector('[data-mobile-filter-trigger]').addEventListener('click',()=>{
+    draft={...current};sheet.querySelector('[data-filter-host]').append(panel)
+    controls(draft);sheet.showModal()
+  })
+  sheet.addEventListener('close',()=>{holder.append(panel);draft=null;controls()})
+  sheet.querySelector('[data-cancel]').addEventListener('click',()=>sheet.close())
+  const cleared={access:'all',examples:false,category:'all',output:'all'}
+  sheet.querySelector('[data-reset]').addEventListener('click',()=>filter(cleared))
+  sheet.querySelector('[data-apply]').addEventListener('click',()=>{
+    current={...draft,page:1};draft=null;sheet.close();apply(true)
+  })
+  matchMedia('(min-width:1024px)').addEventListener('change',()=>{if(sheet.open)sheet.close()})
+  examples.addEventListener('change',()=>filter({examples:examples.checked}))
+  output.addEventListener('change',()=>filter({output:output.value}))
+  directory.querySelectorAll('input[name=access]').forEach(input=>input.addEventListener('change',()=>filter({access:input.value})))
   directory.querySelectorAll('[data-category]').forEach(link=>link.addEventListener('click',event=>{
     if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return
-    event.preventDefault();current.category=link.dataset.category;current.page=1;apply(true)
+    event.preventDefault();filter({category:link.dataset.category})
   }))
-  document.getElementById('ro-reset').addEventListener('click',event=>{event.preventDefault();current=readState(new URL(path('/skills'),location.origin));apply(true)})
-  addEventListener('popstate',()=>{current=readState(new URL(location.href));apply()})
+  document.getElementById('ro-reset').addEventListener('click',event=>{
+    event.preventDefault()
+    if(draft)filter(cleared)
+    else {current=readState(new URL(path('/skills'),location.origin));apply(true)}
+  })
+  addEventListener('popstate',()=>{if(sheet.open)sheet.close();current=readState(new URL(location.href));apply()})
   controls()
   if(location.search)apply()
 }

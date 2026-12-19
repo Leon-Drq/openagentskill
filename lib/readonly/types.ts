@@ -13,6 +13,6 @@ export interface PublicPost { slug:string; title:string; summary:string; content
 export interface PublicCatalog { version:1; capturedAt:string; source:string; skills:PublicSkill[]; posts:PublicPost[] }
 export interface BrowseSkill {
   slug:string; name:string; description:string; author:string; repository:string; category:string;
-  tags:string[]; stars:number|null; quality:number|null; downloads:number|null; created:string; updated:string;
+  tags:string[]; outputs:string[]; stars:number|null; quality:number|null; downloads:number|null; created:string; updated:string;
   price:string; image:string|null; exampleCount:number; listing:string;
 }
