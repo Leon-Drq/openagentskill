@@ -17,28 +17,20 @@ if((await fs.realpath(buildRoot))!==buildRoot)throw new Error('Build output must
 const root=path.join(buildRoot,'site-'+randomUUID())
 await fs.mkdir(root,{recursive:true})
 await fs.mkdir(path.join(root,'reader'),{recursive:true})
-// Build a new tree each time: withdrawn records must never survive an update.
-await build({entryPoints:['scripts/readonly/render.tsx'],outfile:path.join(buildRoot,'render.cjs'),bundle:true,platform:'node',format:'cjs',target:'node22',
-  loader:{'.css':'local-css'},logLevel:'warning',plugins:[{name:'offline-only',setup(api){api.onResolve({filter:/^server-only$/},()=>({path:'empty',namespace:'empty'}));api.onLoad({filter:/.*/,namespace:'empty'},()=>({contents:''}))}}]})
-const render=require(path.join(buildRoot,'render.cjs')),complete=await loadSnapshot(),sample=process.argv.includes('--sample')
+const home=await buildReadonlyHome(buildRoot)
+const render=home.render,complete=await loadSnapshot(),sample=process.argv.includes('--sample')
 const catalog=sample?{...complete,skills:complete.skills.slice(0,48),posts:complete.posts.slice(0,3)}:complete
 render.setPublicSkills(catalog.skills)
 const commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()
-const palette=(await fs.readFile('app/globals.css','utf8')).match(/:root\s*\{[\s\S]*?\}/)?.[0]
-if(!palette)throw new Error('Shared site palette is missing')
-const css=(palette+'\n'+await fs.readFile(path.join(buildRoot,'render.css'),'utf8')+'\n'+await fs.readFile('components/readonly/reader.css','utf8')).replaceAll('\r\n','\n')
+const css=(home.css+'\n'+await fs.readFile('components/readonly/reader.css','utf8')).replaceAll('\r\n','\n')
 const cssPath=`/reader/site.${sha(css).slice(0,12)}.css`
 await fs.writeFile(path.join(root,cssPath),css)
-const client=await build({entryPoints:['components/readonly/reader-client.mjs'],bundle:true,platform:'browser',target:'es2020',minify:true,write:false,logLevel:'warning'})
-const js=client.outputFiles[0].contents,jsPath=`/reader/reader.${sha(js).slice(0,12)}.js`
-await fs.writeFile(path.join(root,jsPath),js)
-const home=await buildReadonlyHome(buildRoot)
 const homeCssPath=`/reader/home.${sha(home.css).slice(0,12)}.css`
 await fs.writeFile(path.join(root,homeCssPath),home.css)
 const homeClient=await build({entryPoints:['components/readonly/home-client.mjs'],bundle:true,platform:'browser',target:'es2020',minify:true,write:false,logLevel:'warning'})
 const homeJs=homeClient.outputFiles[0].contents,homeJsPath=`/reader/home.${sha(homeJs).slice(0,12)}.js`
 await fs.writeFile(path.join(root,homeJsPath),homeJs)
-const assets={css:cssPath,js:jsPath,homeCss:homeCssPath,homeJs:homeJsPath}
+const assets={css:cssPath,js:homeJsPath,homeCss:homeCssPath,homeJs:homeJsPath}
 const ordered=catalog.skills.map(render.browseRow).sort((a,b)=>(b.quality||0)-(a.quality||0)||a.slug.localeCompare(b.slug))
 const browseBySlug=new Map(ordered.map(row=>[row.slug,row]))
 const indexBuckets=Array.from({length:32},()=>[])
@@ -50,7 +42,7 @@ for(const rows of indexBuckets) {
   if(Buffer.byteLength(data)>25*1024*1024)throw new Error('Search shard exceeds static asset size limit')
   await fs.writeFile(path.join(root,file),data);searchFiles.push(file)
 }
-const taxonomy=require(path.join(buildRoot,'render.cjs'))
+const taxonomy=render
 // Labels come from the shared taxonomy through the renderer.
 const categories=Object.fromEntries([...new Set(ordered.map(row=>row.category))].map(key=>[key,{en:taxonomy.categoryName(key,'en'),zh:taxonomy.categoryName(key,'zh')}]))
 const searchManifest=JSON.stringify({version:1,count:ordered.length,capturedAt:catalog.capturedAt,categories,shards:searchFiles})

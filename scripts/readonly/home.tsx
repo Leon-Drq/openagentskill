@@ -17,3 +17,5 @@ export function homeBody(locale:Locale,rows:BrowseSkill[],ranked:BrowseSkill[],c
     discoveredProjects:null,validatedSkills:null,coverageExact:false,coverageUpdatedAt:capturedAt,
   }} activities={[]} featuredSkills={featuredSkills} rankingGeneratedAt={capturedAt} rankingSource="saved-directory"/></I18nProvider>)
 }
+
+export * from './render'
