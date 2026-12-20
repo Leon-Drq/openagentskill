@@ -26,7 +26,7 @@ for(const locale of ['en','zh']) {
   assert.match(detail,/data-menu="skills"/)
   assert.ok(!detail.includes(menus.skills))
   const resources=await render.resourcePages(locale,fixture,'2026-11-21T11:38:52.175Z','/reader/test.json')
-  for(const path of ['/membership','/creators','/docs','/compare','/use-cases','/creator-kit']){
+  for(const path of ['/membership','/creators','/docs','/agents','/agents/codex','/tasks','/compare','/use-cases','/creator-kit']){
     const page=resources.find(p=>p.path===path)
     assert.ok(page,path)
     assert.equal((page.body.match(/<h1\b/g)||[]).length,1,path)

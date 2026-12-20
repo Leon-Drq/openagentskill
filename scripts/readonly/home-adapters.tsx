@@ -31,7 +31,7 @@ export function StaticLink({href,prefetch: _prefetch,replace: _replace,scroll: _
   }
   const creator=route.match(/^\/creators\/github\/([A-Za-z0-9-]+)$/)
   if(creator&&!FEATURED_CREATORS.some(entry=>entry.owner.toLowerCase()===creator[1].toLowerCase()))return <a {...props} href={`https://github.com/${creator[1]}`} target="_blank" rel="noopener noreferrer"/>
-  const available=/^(?:\/(?:membership|studio\/launch-card-studio|creators|contact|sponsor|agent|docs|cli|api-docs|creator-kit|resolve|compare|reports\/weekly|(?:use-cases|skill-packs|collections)(?:\/[^/]+)?)|\/|\/skills(?:\/[^/]+)?|\/showcase(?:\/[^/]+)?|\/blog(?:\/[^/]+)?|\/guides(?:\/[^/]+)?|\/best(?:\/[^/]+)?|\/rankings(?:\/(?:most-starred-agent-skills|new-agent-skills-this-week|highest-quality-agent-skills|recently-updated-agent-skills))?|\/trending|\/agent-skill)$/.test(route)
+  const available=/^(?:\/(?:membership|studio\/launch-card-studio|creators|contact|sponsor|agent|docs|cli|api-docs|creator-kit|resolve|compare|reports\/weekly|(?:use-cases|skill-packs|collections|agents|tasks)(?:\/[^/]+)?)|\/|\/skills(?:\/[^/]+)?|\/showcase(?:\/[^/]+)?|\/blog(?:\/[^/]+)?|\/guides(?:\/[^/]+)?|\/best(?:\/[^/]+)?|\/rankings(?:\/(?:most-starred-agent-skills|new-agent-skills-this-week|highest-quality-agent-skills|recently-updated-agent-skills))?|\/trending|\/agent-skill)$/.test(route)
   if(href.startsWith('/')&&!available&&!creator)return <a {...props} role="link" aria-disabled="true" tabIndex={-1} title="Temporarily unavailable · 暂时关闭"/>
   const localized=locale==='zh'&&/^\/(?!zh(?:\/|$)|\/)/.test(href)?'/zh'+(href==='/'?'':href):href
   return <a {...props} href={localized.replace(/^([/]zh[/][^?]+)\?lang=zh$/,'$1')}/>

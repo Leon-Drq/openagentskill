@@ -12,6 +12,10 @@ import {renderShowcaseTaskMarkdown} from '@/lib/showcase-task'
 import {ShowcaseDetail} from '@/components/showcase-detail'
 import {localizeShowcase,getShowcaseImageSrc} from '@/lib/showcase-shared'
 import {SKILL_STACKS} from '@/lib/collections'
+import AgentsHubPage from '@/app/agents/page'
+import {AGENT_PROFILES,rankSkillsForAgent} from '@/lib/seo/growth-directories'
+import {AGENT_TASKS} from '@/lib/agent-tasks'
+import {getAllSkills} from '@/lib/db/skills'
 import CreatorKit from '@/app/creator-kit/page'
 import Creators from '@/app/creators/page'
 import {creatorHref} from '@/lib/creator-directory'
@@ -87,11 +91,33 @@ export async function resourcePages(locale:Language,rows:BrowseSkill[],capturedA
   function add(path:string,title:string,content:React.ReactNode){
     pages.push({path,title,body:markup(locale,path,content)})
   }
-  for(const group of [...USE_CASES,...SKILL_PACKS,...SKILL_STACKS]){
+  original('/agents','AI Agent Skills by Agent',await AgentsHubPage())
+  const candidates=await getAllSkills('quality',undefined,1200)
+  for(const profile of AGENT_PROFILES){
+    const items=rankSkillsForAgent(candidates,profile).map(({rank,skill,reason})=>({
+      rank,slug:skill.slug,name:skill.name,description:skill.description,reason,githubStars:skill.github_stars||0,
+      githubRepo:skill.github_repo,authorName:skill.author_name,category:skill.category
+    }))
+    add('/agents/'+profile.slug,profile.name,<div lang="en">
+      <MarketingHero eyebrow={profile.eyebrow} title={profile.name+' Skills'} description={profile.description}
+        actions={<MarketingButtonLink href={base+'/agents'}>All agents</MarketingButtonLink>}/>
+      <div className="mx-auto max-w-6xl px-6 py-12"><GitHubPopularityList locale={locale} items={items}/></div>
+    </div>)
+  }
+  add('/tasks','AI Agent Tasks',<div lang="en">
+    <MarketingHero eyebrow="Agent tasks" title="Start from the job your agent needs to do." description="Explore task prompts, success criteria and related skills."/>
+    <div className="mx-auto grid max-w-6xl gap-6 px-6 py-12 md:grid-cols-2">
+      {AGENT_TASKS.map(task=><a key={task.slug} href={base+'/tasks/'+task.slug} className="border border-border p-6 hover:border-foreground">
+        <h2 className="font-display text-3xl">{task.shortTitle} →</h2><p className="mt-3 leading-7 text-secondary">{task.intent}</p>
+      </a>)}
+    </div>
+  </div>)
+  for(const group of [...USE_CASES,...SKILL_PACKS,...SKILL_STACKS,...AGENT_TASKS]){
     const pack='workflowSteps' in group
-    const stack='useCaseSlug' in group
-    const path=(stack?'/collections/':pack?'/skill-packs/':'/use-cases/')+group.slug
-    const steps=pack?group.workflowSteps:group.workflows.map(title=>({title,description:''}))
+    const task='agentPrompt' in group
+    const stack='useCaseSlug' in group&&!task
+    const path=(task?'/tasks/':stack?'/collections/':pack?'/skill-packs/':'/use-cases/')+group.slug
+    const steps=pack?group.workflowSteps:(task?group.successCriteria:group.workflows).map(title=>({title,description:''}))
     const picks=rows.filter(row=>group.featuredSlugs?.includes(row.slug))
     const more:BrowseSkill[]=[]
     const curated=('curatedOnly' in group&&group.curatedOnly)||('featuredOnly' in group&&group.featuredOnly)
@@ -101,9 +127,15 @@ export async function resourcePages(locale:Language,rows:BrowseSkill[],capturedA
       if(!picks.includes(row)&&group.keywords.some(key=>search.includes(key.toLowerCase())))more.push(row)
     }
     const items=[...picks,...more].slice(0,12).map((row,index)=>({...row,rank:index+1,githubStars:row.stars||0,githubRepo:row.repository}))
-    add(path,group.title,<div lang="en"><MarketingHero eyebrow={stack?'Workflow recipes':pack?'Skill packs':group.eyebrow} title={group.title} description={group.description}
-      actions={<MarketingButtonLink href={base+(stack?'/collections':pack?'/skill-packs':'/use-cases')}>{stack?'Workflow recipes':pack?'Browse packs':'All use cases'}</MarketingButtonLink>}/>
+    add(path,group.title,<div lang="en"><MarketingHero eyebrow={task?'Agent tasks':stack?'Workflow recipes':pack?'Skill packs':group.eyebrow} title={group.title} description={group.description}
+      actions={<MarketingButtonLink href={base+(task?'/tasks':stack?'/collections':pack?'/skill-packs':'/use-cases')}>{task?'All tasks':stack?'Workflow recipes':pack?'Browse packs':'All use cases'}</MarketingButtonLink>}/>
       <div className="mx-auto max-w-6xl px-6 py-12">
+        {task&&<section className="mb-10">
+          <h2 className="font-display text-3xl">Agent prompt</h2>
+          <p id="task-prompt" className="my-4 max-w-3xl leading-7 text-secondary">{group.agentPrompt}</p>
+          <button type="button" className="ro-button" data-copy="task-prompt">Copy task</button>
+          <h2 className="mt-10 font-display text-3xl">Success criteria</h2>
+        </section>}
         <ol className="mb-12 grid gap-6 sm:grid-cols-3">{steps.map(({title,description},i)=><li key={title} className="border-t border-border pt-5">
           <span className="font-mono text-xs text-secondary">{String(i+1).padStart(2,'0')}</span><h2 className="mt-3 font-display text-2xl">{title}</h2>
           <p className="mt-2 text-sm leading-6 text-secondary">{description}</p></li>)}</ol>
