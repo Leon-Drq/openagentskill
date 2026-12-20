@@ -8,7 +8,7 @@ const catalog=await loadSnapshot(),slug=catalog.skills[0].slug
 const worker=await unstable_dev('cloudflare/readonly-worker.mjs',{config:'wrangler.readonly.jsonc',local:true,ip:'127.0.0.1',port:0,inspectorPort:0,logLevel:'error',experimental:{disableExperimentalWarning:true}})
 const outcomes=[]
 try {
-  for(const route of ['/','/zh','/skills','/zh/skills?sort=quality&page=2&category=design-creative',`/skills/${slug}`,`/zh/skills/${slug}`,'/rankings','/best/presentation-generation','/showcase','/guides','/blog','/sitemap.xml','/robots.txt','/reader/status.json']) {
+  for(const route of ['/','/zh','/skills','/zh/skills?sort=quality&page=2&category=design-creative',`/skills/${slug}`,`/zh/skills/${slug}`,'/rankings','/membership','/zh/membership','/creators','/docs','/studio/launch-card-studio','/best/presentation-generation','/showcase','/guides','/blog','/sitemap.xml','/robots.txt','/reader/status.json']) {
     const response=await worker.fetch('http://localhost'+route,{redirect:'manual'})
     if(response.status!==200)console.error('Unexpected asset response',route,response.status,response.headers.get('Location'))
     assert.equal(response.status,200,route);assert.equal(response.headers.get('X-OAS-Mode'),'readonly',route)
@@ -18,7 +18,7 @@ try {
     if(!/\.xml$|\.txt$|\.json$/.test(route)){assert.match(body,/OpenAgentSkill/);assert.ok(!body.includes('Temporarily paused'))}
     outcomes.push({route,status:200})
   }
-  for(const route of ['/api/cron/skill-radar','/api/payments/library','/auth/callback?code=test','/membership','/creator','/skills/not-an-exported-record']) {
+  for(const route of ['/api/cron/skill-radar','/api/payments/library','/auth/callback?code=test','/api/payments/checkout','/creator','/skills/not-an-exported-record']) {
     const response=await worker.fetch('http://localhost'+route)
     assert.equal(response.status,503,route);assert.equal(response.headers.get('Retry-After'),'3600');assert.equal(response.headers.get('X-Robots-Tag'),null)
     await response.text();outcomes.push({route,status:503})

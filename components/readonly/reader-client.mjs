@@ -18,32 +18,10 @@ document.querySelectorAll('[data-copy]').forEach(button=>button.addEventListener
   catch {const range=document.createRange();range.selectNodeContents(target);getSelection()?.removeAllRanges();getSelection()?.addRange(range);if(status)status.textContent=tr('Select and copy the command manually.','请选中命令后手动复制。')}
 }))
 const directory=document.querySelector('[data-directory]')
-if(directory) {
-  // Keep the original monogram when the avatar host is unreachable.
-  const hideBrokenAvatar=event=>{
-    if(event.target instanceof HTMLImageElement&&event.target.dataset.part==='avatar')event.target.hidden=true
-  }
-  directory.addEventListener('error',hideBrokenAvatar,true)
-  for(const avatar of directory.querySelectorAll('img[data-part=avatar]')){
-    if(avatar.complete&&!avatar.naturalWidth)avatar.hidden=true
-  }
-  const query=document.getElementById('skill-search'),sort=document.getElementById('ro-sort'),examples=document.getElementById('ro-examples')
-  const status=document.getElementById('ro-status'),results=document.getElementById('ro-results'),count=document.getElementById('ro-count'),pagination=document.getElementById('ro-pagination')
-  const template=document.getElementById('ro-card-template'),form=document.getElementById('ro-search')
-  let current=readState(new URL(location.href)),catalogPromise,manifest,requestId=0
-  const output=document.getElementById('ro-output'),heading=document.getElementById('directory-results-heading')
-  const sheet=directory.querySelector('[data-mobile-filter-sheet]'),holder=directory.querySelector('[data-directory-filters]')
-  const panel=holder.firstElementChild
-  let draft
-  const controls=(state=current)=>{
-    if(!draft){query.value=current.q;sort.value=current.sort}
-    examples.checked=state.examples;output.value=state.output
-    directory.querySelectorAll('input[name=access]').forEach(input=>{input.checked=input.value===state.access})
-    directory.querySelectorAll('[data-category]').forEach(link=>{if(link.dataset.category===state.category){
-      link.setAttribute('aria-current','page')
-      const extra=link.closest('details');if(extra)extra.open=true
-    }else link.removeAttribute('aria-current')})
-  }
+const compare=document.querySelector('[data-compare]')
+if(directory||compare) {
+  const status=compare?.querySelector('[role=status]')||document.getElementById('ro-status')
+  let catalogPromise,manifest
   async function fetchJson(url) {
     if(!url.startsWith('/reader/'))throw new Error('Unexpected search asset')
     for(let attempt=0;attempt<2;attempt++) {
@@ -54,7 +32,7 @@ if(directory) {
   async function loadCatalog() {
     if(catalogPromise)return catalogPromise
     catalogPromise=(async()=>{
-      manifest=await fetchJson(directory.dataset.searchManifest)
+      manifest=await fetchJson(compare?.dataset.compare||directory.dataset.searchManifest)
       if(manifest.version!==1||!Array.isArray(manifest.shards)||manifest.shards.length>64)throw new Error('Invalid search manifest')
       const loaded=[],queue=[...manifest.shards];let done=0
       await Promise.all(Array.from({length:4},async()=>{
@@ -69,6 +47,73 @@ if(directory) {
       return loaded
     })().catch(error=>{catalogPromise=undefined;throw error})
     return catalogPromise
+  }
+
+  if(compare){
+    const form=compare.querySelector('form')
+    const params=new URLSearchParams(location.search)
+    const panels=compare.querySelector('[data-comparison]')
+    const inputs=[form.elements.left,form.elements.right]
+    inputs.forEach(input=>{input.value=params.get(input.name)||''})
+    async function compareSkills(){
+      panels.replaceChildren()
+      const url=new URL(location.href)
+      url.search=new URLSearchParams(new FormData(form))
+      history.replaceState(null,'',url)
+      try{
+        const rows=await loadCatalog()
+        status.textContent=tr('Closest matches from the catalog','目录中最匹配的结果')+' · '+manifest.capturedAt.slice(0,10)
+        for(const input of inputs){
+          const state={q:input.value.trim()}
+          const row=filterCatalog(rows,state,getSearchTerms(state.q))[0]
+          const card=document.createElement('article')
+          card.className='min-w-0 break-words rounded-lg border border-border p-6'
+          if(!row)card.textContent=tr('No matching skill.','没有匹配的技能。')
+          else{
+            const title=document.createElement('a')
+            title.className='font-display text-3xl text-[#006b4f]'
+            title.href=path('/skills/'+encodeURIComponent(row.slug))
+            title.textContent=row.name+' ↗'
+            card.append(title)
+            for(const value of [row.repository,row.description,'★ '+format(row.stars)+' GitHub · '+row.updated.slice(0,10),row.tags.slice(0,5).join(' · ')]){
+              const line=document.createElement('p')
+              line.className='mt-4 text-sm leading-6 text-secondary'
+              line.textContent=value
+              card.append(line)
+            }
+          }
+          panels.append(card)
+        }
+      }catch{status.textContent=tr('Search directory unavailable. Try again.','暂时无法加载目录，请重试。')}
+    }
+    form.addEventListener('submit',event=>{event.preventDefault();compareSkills()})
+    if(inputs.every(input=>input.value))compareSkills()
+  }
+  if(directory) {
+  // Keep the original monogram when the avatar host is unreachable.
+  const hideBrokenAvatar=event=>{
+    if(event.target instanceof HTMLImageElement&&event.target.dataset.part==='avatar')event.target.hidden=true
+  }
+  directory.addEventListener('error',hideBrokenAvatar,true)
+  for(const avatar of directory.querySelectorAll('img[data-part=avatar]')){
+    if(avatar.complete&&!avatar.naturalWidth)avatar.hidden=true
+  }
+  const query=document.getElementById('skill-search'),sort=document.getElementById('ro-sort'),examples=document.getElementById('ro-examples')
+  const results=document.getElementById('ro-results'),count=document.getElementById('ro-count'),pagination=document.getElementById('ro-pagination')
+  const template=document.getElementById('ro-card-template'),form=document.getElementById('ro-search')
+  let current=readState(new URL(location.href)),requestId=0
+  const output=document.getElementById('ro-output'),heading=document.getElementById('directory-results-heading')
+  const sheet=directory.querySelector('[data-mobile-filter-sheet]'),holder=directory.querySelector('[data-directory-filters]')
+  const panel=holder.firstElementChild
+  let draft
+  const controls=(state=current)=>{
+    if(!draft){query.value=current.q;sort.value=current.sort}
+    examples.checked=state.examples;output.value=state.output
+    directory.querySelectorAll('input[name=access]').forEach(input=>{input.checked=input.value===state.access})
+    directory.querySelectorAll('[data-category]').forEach(link=>{if(link.dataset.category===state.category){
+      link.setAttribute('aria-current','page')
+      const extra=link.closest('details');if(extra)extra.open=true
+    }else link.removeAttribute('aria-current')})
   }
   const put=(node,name,value)=>{const target=node.querySelector(`[data-part="${name}"]`);target.textContent=value??'';return target}
   function card(row) {
@@ -158,4 +203,5 @@ if(directory) {
   addEventListener('popstate',()=>{if(sheet.open)sheet.close();current=readState(new URL(location.href));apply()})
   controls()
   if(location.search)apply()
+}
 }

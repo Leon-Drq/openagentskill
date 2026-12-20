@@ -1,4 +1,12 @@
+import './pages-client.mjs'
 import './reader-client.mjs'
+
+// Generated exclusively from HeaderNavigationContent at build time.
+for(const slot of document.querySelectorAll('header template[data-menu]')){
+  const template=document.createElement('template')
+  template.innerHTML=__STATIC_NAVIGATION__[document.body.dataset.locale][slot.dataset.menu]
+  slot.replaceWith(template.content)
+}
 
 const sections=[...document.querySelectorAll('[data-primary-navigation] [data-nav-section]')]
 let active, timer
@@ -68,4 +76,47 @@ if(mobile&&opener) {
   close.addEventListener('click',()=>mobile.close())
   mobile.addEventListener('close',()=>{opener.setAttribute('aria-expanded','false');opener.focus()})
   matchMedia('(min-width:1280px)').addEventListener('change',()=>{show(null);if(mobile.open)mobile.close()})
+}
+
+const zh=document.body.dataset.locale==='zh'
+document.addEventListener('click',event=>{
+  if(!event.target.closest('[data-pause]'))return
+  if(mobile?.open)mobile.close()
+  show(null)
+  const dialog=document.createElement('dialog')
+  dialog.className='service-note'
+  const title=document.createElement('h2'),details=document.createElement('p'),dismiss=document.createElement('button')
+  title.className='font-display text-3xl'
+  title.id='service-title'
+  dialog.setAttribute('aria-labelledby',title.id)
+  title.textContent=zh?'服务暂停中':'Service paused'
+  details.textContent=zh?'账户、提交和支付服务暂时关闭。你可以继续浏览技能、搜索案例和查看榜单。':'Accounts, submissions and checkout are paused. You can browse skills, search examples and explore the rankings.'
+  dismiss.textContent=zh?'继续浏览':'Continue browsing'
+  dialog.append(title,details,dismiss)
+  document.body.append(dialog)
+  dismiss.onclick=()=>dialog.close()
+  dialog.onclose=()=>dialog.remove()
+  dialog.showModal()
+})
+const input=document.getElementById('hero-task-query')
+if(input?.dataset.hints){
+  const examples=JSON.parse(input.dataset.hints),original=input.placeholder
+  const motion=matchMedia('(prefers-reduced-motion: reduce)')
+  let hintTimer,index=0
+  function restart(){
+    clearTimeout(hintTimer)
+    input.placeholder=original
+    if(input.value||document.hidden||document.activeElement===input||motion.matches||!examples.length)return
+    const example=Array.from(examples[index++%examples.length])
+    let pos=0
+    function type(){
+      input.placeholder=example.slice(0,++pos).join('')
+      hintTimer=pos<example.length?setTimeout(type,65):setTimeout(restart,2700)
+    }
+    hintTimer=setTimeout(type,1900)
+  }
+  for(const event of ['focus','blur','input'])input.addEventListener(event,restart)
+  document.addEventListener('visibilitychange',restart)
+  motion.addEventListener('change',restart)
+  restart()
 }

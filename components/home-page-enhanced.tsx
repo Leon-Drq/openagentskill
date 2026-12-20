@@ -19,6 +19,7 @@ import { GitHubPopularityList } from './github-popularity-list'
 export interface HomePageEnhancedProps {
   /** Reuse the same homepage design for a frozen, browser-only catalog. */
   readOnly?: boolean
+  catalogMetrics?: [string, string][]
   showcase: ReactNode
   creators: ReactNode
   listings: ReactNode
@@ -717,7 +718,7 @@ function SectionHeading({ eyebrow, title }: { eyebrow: string; title: string }) 
   )
 }
 
-export function HomePageEnhanced({ initialLocale, stats, featuredSkills, rankingGeneratedAt, rankingSource, showcase, creators, listings, readOnly = false }: HomePageEnhancedProps) {
+export function HomePageEnhanced({ initialLocale, stats, featuredSkills, rankingGeneratedAt, rankingSource, showcase, creators, listings, catalogMetrics, readOnly = false }: HomePageEnhancedProps) {
   const { t, locale } = useI18n()
   const activeLocale = initialLocale || locale
   const [taskQuery, setTaskQuery] = useState('')
@@ -738,7 +739,7 @@ export function HomePageEnhanced({ initialLocale, stats, featuredSkills, ranking
   const validatedSkillsLabel = stats.coverageExact && stats.validatedSkills !== null
     ? stats.validatedSkills.toLocaleString()
     : '—'
-  const statItems = [
+  const statItems = catalogMetrics ?? [
     [totalSkillsLabel, stats.totalSkillsExact ? searchCopy.indexed : statsCopy.recordedSkills],
     [stats.evidenceExact ? stats.totalVerifiedInstalls.toLocaleString() : stats.dataPaused ? statsCopy.paused : 'OpenAPI', stats.evidenceExact ? copy.stats[1] : statsCopy.agentApi],
     [stats.evidenceExact ? stats.totalOutcomes.toLocaleString() : stats.dataPaused ? statsCopy.paused : '6h', stats.evidenceExact ? copy.stats[2] : discoveryCopy.sourceRefresh],
@@ -755,8 +756,6 @@ export function HomePageEnhanced({ initialLocale, stats, featuredSkills, ranking
   return (
     <div className="min-h-screen bg-[#fbfaf6] text-[#1d1b18]">
       <SiteHeader />
-
-      {readOnly && <p className="border-b border-border bg-[#edf5f0] px-4 py-2 text-center text-xs leading-relaxed text-[#245344]" role="status">{activeLocale === 'zh' ? '浏览与搜索已开放，目录按记录日期展示；自动更新、AI、账户和支付服务暂时关闭。' : 'Browsing and search are open from a dated catalog. Automatic updates, AI, accounts and payments are paused.'}</p>}
 
       <main>
       <section className="relative overflow-hidden border-b border-[#e4e0d8]">
@@ -802,6 +801,7 @@ export function HomePageEnhanced({ initialLocale, stats, featuredSkills, ranking
               <div className="relative min-w-0 flex-1">
               <input
                 id="hero-task-query"
+                data-hints={readOnly ? JSON.stringify(HOME_SEARCH_EXAMPLES[activeLocale]) : undefined}
                 name={readOnly ? 'q' : undefined}
                 type="search"
                 value={taskQuery}
@@ -827,7 +827,7 @@ export function HomePageEnhanced({ initialLocale, stats, featuredSkills, ranking
               <Link href={getLocalizedNavigationHref('/skills', activeLocale)} className="inline-flex min-h-10 items-center gap-2 text-[#5f5a52] hover:text-[#006b4f]">
                 {searchCopy.browse}<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
-              {readOnly ? <span className="inline-flex min-h-10 items-center gap-2 text-[#5f5a52]" aria-disabled="true" title={statsCopy.statisticsPaused}>{searchCopy.connect} · {statsCopy.paused}</span> : <ConnectAiInline locale={activeLocale} label={searchCopy.connect} />}
+              <ConnectAiInline locale={activeLocale} label={searchCopy.connect} />
             </div>
           </div>
 
