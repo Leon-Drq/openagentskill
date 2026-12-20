@@ -4,13 +4,35 @@ import {buildReadonlyHome} from '../lib/readonly/home-build.mjs'
 const root='.readonly-build/home-check'
 await fs.mkdir(root,{recursive:true})
 const {render,css}=await buildReadonlyHome(root)
-const fixture=[{slug:'public-skill',name:'Public skill',description:'A published skill',repository:'owner/repo',author:'Owner',category:'development',stars:123,downloads:0}]
+const fixture=[{slug:'public-skill',name:'Public skill',description:'A published skill',repository:'owner/repo',author:'Owner',category:'development',stars:123,downloads:0,tags:[],exampleCount:1,updated:"2026-11-19",created:"2026-11-12"}]
 for(const locale of ['en','zh']) {
   const html=render.homeBody(locale,fixture,fixture,'2026-11-21T11:38:52.175Z')
   assert.equal((html.match(/<h1\b/g)||[]).length,1)
   assert.equal((html.match(/<header\b/g)||[]).length,1)
   assert.equal((html.match(/<footer\b/g)||[]).length,1)
   assert.match(html,/hero-task-query/)
+  assert.match(html,/data-hints=/)
+  assert.doesNotMatch(html,/class="ro-notice"/)
+  assert.match(html,/data-pause=/)
+  assert.match(html,/href="(?:\/zh)?\/membership"/)
+  assert.match(html,/href="(?:\/zh)?\/creators"/)
+  const rankings=render.rankingBody(locale,fixture,'2026-11-21T11:38:52.175Z')
+  assert.match(rankings,/brand-grain/)
+  assert.match(rankings,/Public skill/)
+  const menus=render.navigationMarkup(locale)
+  assert.match(menus.skills,/data-discovery-categories/)
+  assert.match(menus.resources,/\/docs/)
+  const detail=render.documentPage({locale,path:'/skills/public-skill',body:'',title:'Test',description:'Test',capturedAt:'2026-11-21',assets:{css:'/test.css',js:'/test.js',shareMenus:true}})
+  assert.match(detail,/data-menu="skills"/)
+  assert.ok(!detail.includes(menus.skills))
+  const resources=await render.resourcePages(locale,fixture,'2026-11-21T11:38:52.175Z','/reader/test.json')
+  for(const path of ['/membership','/creators','/docs','/agents','/agents/codex','/tasks','/compare','/use-cases','/creator-kit']){
+    const page=resources.find(p=>p.path===path)
+    assert.ok(page,path)
+    assert.equal((page.body.match(/<h1\b/g)||[]).length,1,path)
+    assert.doesNotMatch(page.body,/\/_next\/|<script(?![^>]*application\/ld\+json)|action="\/api\//i)
+    if(path==='/membership')assert.equal((page.body.match(/data-plan="/g)||[]).length,4)
+  }
   assert.match(html,new RegExp(`action="${locale==='zh'?'/zh':''}/skills"`))
   assert.match(html,/name="q"/)
   assert.ok(!html.includes('/_next/'),'Do not restore the Next runtime or image service')
@@ -30,6 +52,8 @@ for(const locale of ['en','zh']) {
   assert.ok(!html.includes('ro-hero'),'Do not replace the original homepage with the reader redesign')
   assert.ok(html.includes(locale==='zh'?'AI Agent 的':'The skill layer'))
 }
+assert.match(css,/inter-latin\.woff2/)
+assert.match(css,/geist-mono-latin\.woff2/)
 assert.ok(css.includes('5.6rem'),'Preserve the original large display heading utility')
 assert.ok(css.includes('18px'),'Preserve the existing design tokens')
 console.log('Original home composition, static search, honest paused services and offline runtime isolation passed.')

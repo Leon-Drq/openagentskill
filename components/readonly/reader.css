@@ -13,14 +13,14 @@ html { scroll-behavior:smooth; }
 .ro-site h1 { font-size:clamp(32px,4.5vw,60px); overflow-wrap:anywhere; }
 .ro-site article.ro-narrow { max-width:816px; }
 .ro-site article.ro-narrow h1 { font-size:clamp(32px,5vw,48px); line-height:1.2; }
-.ro-site .ro-article ul { list-style:disc; padding-inline-start:24px; }
-.ro-site .ro-article ol { list-style:decimal; padding-inline-start:24px; }
-.ro-site .ro-article hr { margin:28px 0; }
+.ro-article ul { list-style:disc; padding-inline-start:24px; }
+.ro-article ol { list-style:decimal; padding-inline-start:24px; }
+.ro-article hr { margin:28px 0; }
 .ro-site .ro-ranking li { overflow-wrap:anywhere; }
 .ro-site .ro-lead,.ro-site .ro-breadcrumb,.ro-site .ro-panel { overflow-wrap:anywhere; }
 .ro-site h2 { font-size:clamp(26px,3vw,40px); }
 .ro-site h3 { font-size:18px; font-weight:600; line-height:1.4; }
-.ro-wrap { max-width:1440px; margin:auto; padding-inline:24px; }
+.ro-wrap { max-width:1152px; margin:auto; padding-inline:24px; }
 .ro-narrow { max-width:960px; }
 .ro-hero { padding:64px 0 48px; border-bottom:1px solid var(--border); }
 .ro-hero p { max-width:720px; margin-top:22px; color:var(--secondary); font-size:18px; }
@@ -39,14 +39,16 @@ html { scroll-behavior:smooth; }
 .ro-card-image { width:100%; aspect-ratio:16/10; object-fit:contain; background:#f4f3ef; border-bottom:1px solid var(--border); }
 .ro-card-body { padding:20px; flex:1; }
 .ro-card-category { color:var(--brand); font-size:12px; }
-.ro-card h3 { margin:12px 0 6px; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.ro-card h3 { font-size:18px; font-weight:600; line-height:1.4; margin:12px 0 6px; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.ro-card:hover { border-color:var(--brand); }
+.ro-card h3 a:hover { color:var(--brand); }
 .ro-card-author { color:var(--secondary); font-size:12px; margin-bottom:14px!important; }
 .ro-card-description { color:var(--secondary); font-size:14px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
 .ro-card-footer { display:flex; gap:12px; flex-wrap:wrap; justify-content:space-between; align-items:center; padding:14px 20px; border-top:1px solid var(--border); font-size:13px; }
 .ro-tags { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
 .ro-tag { font-size:12px; padding:3px 9px; border:1px solid var(--border); border-radius:20px; color:var(--secondary); }
 .ro-pagination { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:center; margin-top:32px; }
-.ro-detail { padding-block:40px 64px; }
+.ro-detail { overflow-wrap:anywhere; }
 .ro-breadcrumb { font-size:13px; color:var(--secondary); margin-bottom:28px; display:flex; flex-wrap:wrap; gap:10px; }
 .ro-detail-title { max-width:1020px; overflow-wrap:anywhere; }
 .ro-lead { font-size:18px; color:var(--secondary); margin:22px 0!important; }
@@ -57,14 +59,14 @@ html { scroll-behavior:smooth; }
 .ro-panel dt { color:var(--secondary); margin-top:18px; }
 .ro-panel dd { margin:3px 0 0; overflow-wrap:anywhere; }
 .ro-install { display:flex; gap:10px; align-items:start; margin-top:14px; }
-.ro-code { display:block; padding:16px; background:var(--muted); border-radius:8px; font:13px/1.7 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; flex:1; }
+.ro-code { display:block; padding:16px; background:var(--muted); border-radius:8px; font:13px/1.7 "Geist Mono",ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; flex:1; }
 .ro-article { overflow-wrap:anywhere; line-height:1.9; }
 .ro-article h2 { margin:36px 0 16px; font-size:30px; }
 .ro-article h3 { margin:28px 0 12px; }
 .ro-article p,.ro-article ul,.ro-article ol,.ro-article blockquote { margin:16px 0; }
 .ro-article a { color:var(--brand); text-decoration:underline; }
 .ro-article pre { max-width:100%; overflow:auto; padding:20px; background:var(--muted); border-radius:8px; }
-.ro-article code { font:13px/1.8 ui-monospace,monospace; }
+.ro-article code { font:13px/1.8 "Geist Mono",ui-monospace,monospace; }
 .ro-article table { display:block; max-width:100%; overflow:auto; border-collapse:collapse; }
 .ro-article td,.ro-article th { padding:10px 14px; border:1px solid var(--border); text-align:left; }
 .ro-article img { max-height:600px; margin:20px auto; }

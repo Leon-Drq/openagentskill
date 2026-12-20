@@ -14,3 +14,13 @@ html:has(#mobile-navigation-panel[open], [data-mobile-filter-sheet][open]) { ove
   .static-language svg { width:18px; height:18px; }
   #mobile-navigation-panel .static-language span { display:inline; }
 }
+
+@font-face { font-family:Inter; font-weight:100 900; font-display:swap; src:url('/fonts/inter-latin.woff2') format('woff2'); }
+@font-face { font-family:"Geist Mono"; font-weight:100 900; font-display:swap; src:url('/fonts/geist-mono-latin.woff2') format('woff2'); }
+.catalog-date { padding:16px; border-top:1px solid var(--border); font-size:12px; text-align:center; color:var(--secondary); }
+.readonly-home :is(button[data-pause],summary) { cursor:pointer; }
+.readonly-home form:has(#hero-task-query:placeholder-shown) button[type=submit] { opacity:.5; }
+.readonly-home .service-note { margin:auto; max-width:min(28rem,90vw); background:var(--background); color:var(--foreground); border-radius:14px; padding:2rem; }
+.service-note::backdrop { background:rgb(29 27 24/.42); }
+.service-note p { color:var(--secondary); font-size:15px; line-height:1.75; margin:14px 0 24px; }
+.service-note button { background:#006b4f; color:white; border-radius:8px; padding:10px 20px; cursor:pointer; }

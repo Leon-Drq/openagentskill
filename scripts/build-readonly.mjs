@@ -27,10 +27,11 @@ const cssPath=`/reader/site.${sha(css).slice(0,12)}.css`
 await fs.writeFile(path.join(root,cssPath),css)
 const homeCssPath=`/reader/home.${sha(home.css).slice(0,12)}.css`
 await fs.writeFile(path.join(root,homeCssPath),home.css)
-const homeClient=await build({entryPoints:['components/readonly/home-client.mjs'],bundle:true,platform:'browser',target:'es2020',minify:true,write:false,logLevel:'warning'})
+const menus=Object.fromEntries(render.languages.map(locale=>[locale,render.navigationMarkup(locale)]))
+const homeClient=await build({define:{__STATIC_NAVIGATION__:JSON.stringify(menus)},entryPoints:['components/readonly/home-client.mjs'],bundle:true,platform:'browser',target:'es2020',minify:true,write:false,logLevel:'warning'})
 const homeJs=homeClient.outputFiles[0].contents,homeJsPath=`/reader/home.${sha(homeJs).slice(0,12)}.js`
 await fs.writeFile(path.join(root,homeJsPath),homeJs)
-const assets={css:cssPath,js:homeJsPath,homeCss:homeCssPath,homeJs:homeJsPath}
+const assets={shareMenus:true,css:cssPath,js:homeJsPath,homeCss:homeCssPath,homeJs:homeJsPath}
 const ordered=catalog.skills.map(render.browseRow).sort((a,b)=>(b.quality||0)-(a.quality||0)||a.slug.localeCompare(b.slug))
 const browseBySlug=new Map(ordered.map(row=>[row.slug,row]))
 const indexBuckets=Array.from({length:32},()=>[])
@@ -74,8 +75,9 @@ for(const locale of render.languages) {
     })
     completed++;if(completed%5000===0)console.log(`${locale}: ${completed}/${catalog.skills.length} skill details`)
   }
-  await writePage(locale,'/rankings',zh?'Agent Skill 固定榜单':'Agent skill rankings',zh?'固定目录记录中的项目榜单。':'Project rankings from a fixed published catalog snapshot.',render.rankingBody(locale,ordered))
-  for(const [slug,,en,titleZh] of render.rankings)await writePage(locale,`/rankings/${slug}`,zh?titleZh:en,'Fixed catalog snapshot; one entry per repository.',render.rankingBody(locale,ordered,slug))
+  for(const page of await render.resourcePages(locale,ordered,catalog.capturedAt,searchManifestPath))await writePage(locale,page.path,page.title,page.title+' · OpenAgentSkill',page.body)
+  await writePage(locale,'/rankings',zh?'Agent Skill 固定榜单':'Agent skill rankings',zh?'固定目录记录中的项目榜单。':'Project rankings from a fixed published catalog snapshot.',render.rankingBody(locale,ordered,catalog.capturedAt))
+  for(const [slug,,en,titleZh] of render.rankings)await writePage(locale,`/rankings/${slug}`,zh?titleZh:en,'Fixed catalog snapshot; one entry per repository.',render.rankingBody(locale,ordered,catalog.capturedAt,slug))
   await writePage(locale,'/best',zh?'按任务寻找技能':'Skills by task','Task-specific skill shortlists.',render.categoryBody(locale,ordered))
   for(const slug of render.categoryPages){const meta=render.categoryMetadata(slug,locale);await writePage(locale,`/best/${slug}`,meta.title,meta.description,render.categoryBody(locale,ordered,slug),{lastModified:meta.updatedAt||catalog.capturedAt,alternates:meta.localized})}
   await writePage(locale,'/showcase',zh?'Skill 效果案例':'Skill examples','Source examples, templates and their original attribution.',render.examplesBody(locale))
@@ -101,7 +103,9 @@ async function copyMedia(directory,relative='') {
     const rel=path.posix.join(relative,entry.name),source=path.join(directory,entry.name)
     if(entry.isSymbolicLink())throw new Error('Unexpected symlink in public media')
     if(entry.isDirectory()){await copyMedia(source,rel);continue}
-    if(!/\.(webp|png|jpe?g|gif|svg|avif|ico|woff2?|mp4|webm|pdf)$/i.test(entry.name)&&!(/^[a-f0-9]{32}\.txt$/i.test(entry.name)))continue
+    const attribution=/^showcase\/(?:[a-z-]+-(?:LICENSE|NOTICES)\.txt|ATTRIBUTION\.md)$/.test(rel)
+    const reproduction=/^media\/examples\/native-subtitle\/(?:jfk-rice-input\.mpg|README\.md|(?:run|script|source)\.json|upstream-LICENSE\.txt)$/.test(rel)
+    if(!attribution&&!reproduction&&rel!=='creator-resources/skill-case-study-template.md'&&!/^fonts\/[a-z]+-OFL\.txt$/.test(rel)&&!/\.(webp|png|jpe?g|gif|svg|avif|ico|woff2?|mp4|webm|pdf)$/i.test(entry.name)&&!(/^[a-f0-9]{32}\.txt$/i.test(entry.name)))continue
     if((await fs.stat(source)).size>25*1024*1024)continue
     const target=path.join(root,rel);await fs.mkdir(path.dirname(target),{recursive:true});await fs.copyFile(source,target);media++
   }
@@ -121,7 +125,7 @@ await fs.writeFile(path.join(root,'_headers'),`/*
   X-OAS-Mode: readonly
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://github.com https://avatars.githubusercontent.com https://launchbuff.com; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://github.com https://avatars.githubusercontent.com https://launchbuff.com; media-src 'self' https://github.com/user-attachments/assets/ https://github-production-user-asset-6210df.s3.amazonaws.com https://raw.githubusercontent.com https://storage.googleapis.com/hypit-public-assets/; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
   Cache-Control: public, max-age=300
 /reader/*
   Cache-Control: public, max-age=604800, immutable
